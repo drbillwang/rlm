@@ -11,11 +11,18 @@ if TYPE_CHECKING:
     from rlm.environments.base_env import BaseEnv
 
 
+def strip_think_tags(text: str) -> str:
+    """Remove <think>...</think> blocks emitted by thinking models."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    return re.sub(r"</think>", "", text).strip()
+
+
 def find_code_blocks(text: str) -> list[str]:
     """
     Find REPL code blocks in text wrapped in triple backticks and return List of content(s).
     Returns None if no code blocks are found.
     """
+    text = strip_think_tags(text)
     pattern = r"```repl\s*\n(.*?)\n```"
     results = []
 
@@ -40,6 +47,7 @@ def find_final_answer(text: str, environment: "BaseEnv | None" = None) -> str | 
     Returns:
         The final answer string, or None if no final answer pattern is found
     """
+    text = strip_think_tags(text)
     # Check for FINAL_VAR pattern first - must be at start of line
     final_var_pattern = r"^\s*FINAL_VAR\((.*?)\)"
     match = re.search(final_var_pattern, text, re.MULTILINE | re.DOTALL)
