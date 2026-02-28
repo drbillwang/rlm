@@ -28,6 +28,7 @@ from rlm.utils.parsing import (
     find_code_blocks,
     find_final_answer,
     format_iteration,
+    strip_think_tags,
 )
 from rlm.utils.prompts import (
     RLM_SYSTEM_PROMPT,
@@ -408,7 +409,7 @@ class RLM:
 
             # Default behavior: we run out of iterations, provide one final answer
             time_end = time.perf_counter()
-            final_answer = self._default_answer(message_history, lm_handler)
+            final_answer = self._default_answer(message_history, lm_handler, environment=environment)
             usage = lm_handler.get_usage_summary()
             self.verbose.print_final_answer(final_answer)
             self.verbose.print_summary(self.max_iterations, time_end - time_start, usage.to_dict())
@@ -594,6 +595,7 @@ class RLM:
         """
         iter_start = time.perf_counter()
         response = lm_handler.completion(prompt)
+        response = strip_think_tags(response)
         code_block_strs = find_code_blocks(response)
         code_blocks = []
 
@@ -609,7 +611,12 @@ class RLM:
             iteration_time=iteration_time,
         )
 
-    def _default_answer(self, message_history: list[dict[str, Any]], lm_handler: LMHandler) -> str:
+    def _default_answer(
+        self,
+        message_history: list[dict[str, Any]],
+        lm_handler: LMHandler,
+        environment: "BaseEnv | None" = None,
+    ) -> str:
         """
         Default behavior if the RLM runs out of iterations and does not find a final answer.
         It will take the message history, and try to generate a final answer from it.
@@ -621,18 +628,22 @@ class RLM:
             }
         ]
         response = lm_handler.completion(current_prompt)
+        response = strip_think_tags(response)
+
+        resolved = find_final_answer(response, environment=environment)
+        final = resolved if resolved is not None else response
 
         if self.logger:
             self.logger.log(
                 RLMIteration(
                     prompt=current_prompt,
                     response=response,
-                    final_answer=response,
+                    final_answer=final,
                     code_blocks=[],
                 )
             )
 
-        return response
+        return final
 
     def _fallback_answer(self, message: str | dict[str, Any]) -> str:
         """

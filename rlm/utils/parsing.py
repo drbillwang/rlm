@@ -10,7 +10,7 @@ from rlm.core.types import REPLResult, RLMIteration
 if TYPE_CHECKING:
     from rlm.environments.base_env import BaseEnv
 
-
+# additional function to strip <think>...</think> tags from the text
 def strip_think_tags(text: str) -> str:
     """Remove <think>...</think> blocks emitted by thinking models."""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
